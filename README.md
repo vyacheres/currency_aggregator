@@ -1,24 +1,58 @@
 <div align="center">
 
-# 💱 Currency Aggregator
+# Currency Aggregator
 
-### Гибридный конвейер: `asyncio` + `ProcessPoolExecutor` + `ThreadPoolExecutor`
+**An exchange-rate pipeline using asynchronous I/O and parallel processing.**
 
-Асинхронный сбор курсов валют, параллельная CPU-bound обработка через `numpy`
-и безопасная запись в SQLite — три парадигмы конкурентности в одном конвейере.
+`Python` · `asyncio` · `NumPy` · `SQLite`
 
-[![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![asyncio](https://img.shields.io/badge/asyncio-aiohttp-2C5BB4)](https://docs.aiohttp.org/)
-[![numpy](https://img.shields.io/badge/numpy-vectorized-013243?logo=numpy&logoColor=white)](https://numpy.org/)
-[![SQLite](https://img.shields.io/badge/storage-SQLite-07405E?logo=sqlite&logoColor=white)](https://www.sqlite.org/)
-[![Speedup](https://img.shields.io/badge/speedup-%E2%89%8815%C3%97-success)](report/report.md)
-[![License](https://img.shields.io/badge/license-MIT-lightgrey)](#)
+[English](#english) · [Русский](#russian)
 
 </div>
 
 ---
 
-## 📖 О проекте
+<a id="english"></a>
+
+## English
+
+### Overview
+
+Currency Aggregator collects exchange rates, processes them in parallel, and stores results in SQLite. It demonstrates asynchronous I/O, process pools, and thread pools in one pipeline.
+
+### Pipeline
+
+| Stage | Implementation |
+|---|---|
+| Collect rates | `asyncio` and `aiohttp` |
+| Calculate statistics | `ProcessPoolExecutor` and NumPy |
+| Store results | `ThreadPoolExecutor` and SQLite |
+
+The pipeline uses live and mock sources. The [benchmark report](report/report.md) includes recorded timings, profiling, and logs.
+
+### Run locally
+
+Install the dependencies, then run the pipeline.
+
+```bash
+pip install -r requirements.txt
+python main.py
+```
+
+To run the sequential baseline or profile the pipeline:
+
+```bash
+python -c "from benchmark import run_sequential_baseline; run_sequential_baseline()"
+python -m cProfile -s cumtime main.py
+```
+
+---
+
+<a id="russian"></a>
+
+## Русский
+
+### 📖 О проекте
 
 **Currency Aggregator** — это демонстрационное приложение, в котором
 **одновременно** работают три модели конкурентного программирования Python,
@@ -32,20 +66,27 @@
 
 ---
 
-## 🏗️ Архитектура
+### 🏗️ Архитектура
 
 Данные проходят через три этапа конвейера, соединённые очередями, и
 завершаются строго через **poison pills** (`None`):
 
-```
-┌───────────────────────┐   asyncio.Queue   ┌──────────────────────────────┐   mp.Queue   ┌────────────────────────────┐
-│   Этап 1 · collect()    │ ───────────────▶ │   Этап 2 · dispatcher()        │ ──────────▶ │   Этап 3 · store_consumer() │
-│                         │                   │                                │              │                             │
-│  asyncio + aiohttp       │                   │  run_in_executor(                │              │  run_in_executor(            │
-│  as_completed, ретраи,   │                   │    ProcessPoolExecutor,          │              │    ThreadPoolExecutor,        │
-│  таймауты, 50 запросов   │                   │    processor.process_rate)        │              │    storage.save_rate)         │
-│                         │                   │  → multiprocessing.Queue          │              │  → SQLite (rates)            │
-└───────────────────────┘                   └──────────────────────────────┘              └────────────────────────────┘
+```mermaid
+flowchart LR
+    subgraph S1["Этап 1 · collect()"]
+        A["asyncio + aiohttp<br/>as_completed, ретраи,<br/>таймауты, 50 запросов"]
+    end
+
+    subgraph S2["Этап 2 · dispatcher()"]
+        B["run_in_executor(<br/>ProcessPoolExecutor,<br/>processor.process_rate)"]
+    end
+
+    subgraph S3["Этап 3 · store_consumer()"]
+        C["run_in_executor(<br/>ThreadPoolExecutor,<br/>storage.save_rate)<br/>→ SQLite (rates)"]
+    end
+
+    A -- "asyncio.Queue" --> B
+    B -- "multiprocessing.Queue" --> C
 ```
 
 - **`asyncio.Queue`** связывает сбор данных и диспетчер.
@@ -54,7 +95,7 @@
 
 ---
 
-## 🌐 Источники данных — 50 запросов
+### 🌐 Источники данных — 50 запросов
 
 | Источник | Кол-во | Описание |
 |---|---|---|
@@ -64,7 +105,7 @@
 
 ---
 
-## 📂 Структура репозитория
+### 📂 Структура репозитория
 
 ```text
 currency_aggregator/
@@ -86,15 +127,15 @@ currency_aggregator/
 
 ---
 
-## 🚀 Быстрый старт
+### 🚀 Быстрый старт
 
-### Установка
+#### Установка
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### Запуск
+#### Запуск
 
 ```bash
 # 1. Последовательный эталон (замер базового времени)
@@ -112,7 +153,7 @@ python -m cProfile -s cumtime main.py
 
 ---
 
-## 🛑 Graceful shutdown
+### 🛑 Graceful shutdown
 
 При нажатии `Ctrl+C`:
 
@@ -125,7 +166,7 @@ python -m cProfile -s cumtime main.py
 
 ---
 
-## 📊 Логирование
+### 📊 Логирование
 
 Каждая строка лога содержит:
 
@@ -140,7 +181,7 @@ python -m cProfile -s cumtime main.py
 
 ---
 
-## ⚡ Бенчмарки
+### ⚡ Бенчмарки
 
 | Сценарий | Время | Ускорение |
 |---|---|---|
